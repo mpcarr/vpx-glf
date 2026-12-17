@@ -35,6 +35,7 @@ nav:
     - 'Events and Ordering': events.md
     - 'Player Variables and Persistence': player-state.md
     - 'Displays and Godot': guides/displays.md
+    - 'BCP Extraction and Migration': guides/bcp-extraction.md
     - 'Sound Setup': sound-system.md
     - 'Ball Search': ball-search.md
     - 'Debugging': guides/debugging.md

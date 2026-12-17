@@ -4,6 +4,25 @@ GLF supports table-light segment displays and a separate media controller connec
 
 This guide follows the checked-in example table's `godot/GMCDisplay` project and GLF's BCP implementation. It is not a general installation guide for every version of GMC.
 
+## Choose the script distribution
+
+The standard `vpx-glf.vbs` already includes the pinned standalone BCP client. Existing tables keep their current include:
+
+```vbscript
+ExecuteGlobal GetTextFile("vpx-glf.vbs")
+```
+
+To install the components separately, use **`vpx-glf-core.vbs`** with **`vpx-bcp.vbs` script API v1** instead:
+
+```vbscript
+ExecuteGlobal GetTextFile("vpx-bcp.vbs")
+ExecuteGlobal GetTextFile("vpx-glf-core.vbs")
+```
+
+Keep the table constants and standard VPX includes described in [installation](../installing.md). Either separate-component include order works if both scripts are loaded before enabling BCP. The core bundle also loads without BCP when it is disabled. Configure the existing GLF globals after loading GLF; the standalone script does not declare them. Do not include `vpx-bcp.vbs` alongside the full `vpx-glf.vbs`, which already contains it.
+
+See [BCP extraction and migration](bcp-extraction.md) for standalone use, the compatibility boundary and regression tests. Existing GLF controller signatures and table settings are preserved.
+
 ## Start from the supplied media project
 
 1. Use the example table's `godot/GMCDisplay/project.godot`, which contains the bundled GMC add-on, `slides/`, `widgets/`, `gmc.cfg` and media resources. Keep that known combination working before upgrading the add-on.
@@ -55,9 +74,10 @@ For transient effects, use a defined expiry. Do not let missing media playback b
 | Observation | Check |
 | --- | --- |
 | COM/controller startup error | Controller installation and the exact registered COM class |
+| Core distribution has no BCP client | Include `vpx-bcp.vbs` API v1 before enabling BCP, or use the full bundle |
 | Media project does not connect | Listening port, running project and GLF debug/production startup branch |
 | Connection works but no slide appears | Active mode, exact trigger name, resource registration and media logs |
 | Correct slide but old score | Variable binding, player number and whether player-state messages arrive |
 | Overlay remains after a feature | Expiry, slide context cleanup and the current widget-player limitations |
 
-Source: `scripts/src/bcp/bcp.vbs`, connection/options code in `scripts/src/_.main.vbs`, and `commands/slide-player.vbs` / `widget-player.vbs`. Working examples: example table `scripts/src/game/modes/base.vbs`, `inlaneshot.vbs` and `godot/GMCDisplay`.
+Source: GLF adapter `scripts/src/bcp/bcp.vbs`, options code in `scripts/src/_.main.vbs`, `commands/slide-player.vbs` / `widget-player.vbs`, and the pinned standalone client `scripts/vpx-bcp.vbs`. Working examples: example table `scripts/src/game/modes/base.vbs`, `inlaneshot.vbs` and `godot/GMCDisplay`.

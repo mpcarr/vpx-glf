@@ -116,5 +116,6 @@ End Sub
 
 ## Next Steps
 
+BCP media support is included in the standard `vpx-glf.vbs` bundle; existing tables need no extra include. BCP-only tables can use `vpx-bcp.vbs`, and separate-component GLF installations can use `vpx-bcp.vbs` with `vpx-glf-core.vbs`. See [Displays and Godot](guides/displays.md) for installation choices and connection settings.
 
 [Configuration and YAML](configuration.md) explains which files to edit and how the game examples relate to GLF source. For a cumulative build from an empty table, begin with [Build Your First GLF Game](tutorial/index.md).

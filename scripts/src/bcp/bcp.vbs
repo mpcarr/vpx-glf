@@ -1,32 +1,34 @@
+' GLF compatibility adapter for VPX BCP script API v1.
+' Keep lifecycle and context conventions here; the standalone client owns BCP.
 
-
-'*****************************************************************************************************************************************
-'  Vpx Glf Bcp Controller
-'*****************************************************************************************************************************************
+Function Glf_CreateBcpController()
+    Dim factory, errorNumber, controller
+    On Error Resume Next
+    Err.Clear
+    Set factory = GetRef("CreateVpxBcpController")
+    errorNumber = Err.Number
+    On Error GoTo 0
+    If errorNumber <> 0 Then Err.Raise 513, "GLF BCP", "Include vpx-bcp.vbs before enabling BCP with vpx-glf-core.vbs."
+    Set controller = factory()
+    If controller.ApiVersion <> 1 Then Err.Raise 513, "GLF BCP", "GLF requires VPX BCP script API v1."
+    ' The optional table callback supplies a transport before the client connects.
+    If Not glf_bcpTransportFactory Is Nothing Then
+        Set controller.Transport = glf_bcpTransportFactory()
+    End If
+    Set Glf_CreateBcpController = controller
+End Function
 
 Class GlfVpxBcpController
-
-    Private m_bcpController, m_connected, m_mode_list
+    Private m_bcpController, m_connected
 
     Public default Function init(port, backboxCommand)
         On Error Resume Next
 
-        Set m_bcpController = CreateObject("vpx_bcp_controller.VpxBcpController")
-        If backboxCommand = "" Then
-            m_bcpController.EnableLogging()
-        End If
+        Set m_bcpController = Glf_CreateBcpController()
+        m_bcpController.Connect port, backboxCommand, bcpDebug, bcpLocalPathToGodot, bcpLocalPathToProject
 
-		If backboxCommand = "" And bcpDebug = False Then
-			m_bcpController.Connect port, bcpLocalPathToGodot, bcpLocalPathToProject            
-		ElseIf backboxCommand = "" Then
-			m_bcpController.ConnectToDebug port
-		Else
-			m_bcpController.ConnectToBuild port, backboxCommand
-        End If
-    
         m_connected = True
         useBcp = True    
-        m_mode_list = ""
         AddPinEventListener "player_added", "bcp_player_added", "GlfVpxBcpControllerEventHandler", 50, Array("player_added")
         AddPinEventListener "next_player", "bcp_player_next_player", "GlfVpxBcpControllerEventHandler", 50, Array("next_player")
         AddPinEventListener "game_started", "bcp_player_next_player", "GlfVpxBcpControllerEventHandler", 50, Array("next_player")
@@ -36,152 +38,64 @@ Class GlfVpxBcpController
 	End Function
 
     Public Sub RegisterDisplay(name, width, height, id, dmdstyle)
-        If m_connected Then
-            m_bcpController.RegisterDisplay name, width, height, id, dmdstyle
-        End If
+        If m_connected Then m_bcpController.RegisterDisplay name, width, height, id, dmdstyle
     End Sub
 
-	Public Sub Send(commandMessage)
-		If m_connected = True Then
-            m_bcpController.Send commandMessage
-        End If
-	End Sub
-
-    Public Function GetMessages
-		If m_connected Then
-            GetMessages = BcpDrainMessages(m_bcpController)
-        End If
-	End Function
+    Public Sub Send(commandMessage)
+        If m_connected Then m_bcpController.Send commandMessage
+    End Sub
 
     Public Sub Reset()
-		If m_connected Then
-            m_bcpController.Send "reset"
-            m_bcpController.Send "trigger?name=windowtitle"
-        End If
-	End Sub
-    
+        If m_connected Then m_bcpController.Reset
+    End Sub
+
     Public Sub PlaySlide(slide, context, calling_context, action, expire, priorty, kwargs)
-		If m_connected Then
-            Dim kwargsString : kwargsString = ""
-            Dim key
-            If Not IsNull(kwargs) Then
-                For Each key In kwargs.Keys
-                    Dim value : value = kwargs(key)
-                    Select Case VarType(value)
-                        Case vbInteger, vbLong
-                            value = value
-                        Case vbSingle, vbDouble
-                            value = value
-                        Case vbString
-                            value = """" & value & """"
-                        Case vbBoolean
-                            value = CStr(value)
-                        Case Else
-                            value = ""
-                    End Select
-                    kwargsString = kwargsString & " ," & """" & key & """: " & value
-                Next
-            End If
-            m_bcpController.Send "trigger?json={""name"": ""slides_play"", ""settings"": {""" & slide & """: {""action"": """ & action & """, ""expire"": " & expire & "}}, ""context"": """ & Replace(context, "mode_", "") & """, ""calling_context"": """ & calling_context & """, ""priority"": " & priorty & kwargsString &"}"
-        End If
-	End Sub
+        If m_connected Then m_bcpController.PlaySlide slide, Replace(context, "mode_", ""), calling_context, action, expire, priorty, kwargs
+    End Sub
 
     Public Sub RemoveSlide(slide)
-		If m_connected Then
-            m_bcpController.Send "trigger?json={""name"": ""slides_play"", ""settings"": {""" & slide & """: {""action"": ""remove""}}}"
-        End If
-	End Sub
+        If m_connected Then m_bcpController.RemoveSlide slide
+    End Sub
 
     Public Sub PlaySound(sound, context, calling_context, priorty)
-		If m_connected Then
-            m_bcpController.Send "trigger?json={""name"": ""sounds_play"", ""settings"": {""" & sound & """: {""action"": ""play"", ""expire"": 0}}, ""context"": """ & Replace(context, "mode_", "") & """, ""calling_context"": """ & calling_context & """, ""priority"": " & priorty & "}"
-        End If
-	End Sub
+        If m_connected Then m_bcpController.PlaySound sound, Replace(context, "mode_", ""), calling_context, priorty
+    End Sub
 
     Public Sub StopSound(sound)
-		If m_connected Then
-            m_bcpController.Send "trigger?json={""name"": ""sounds_play"", ""settings"": {""" & sound & """: {""action"": ""stop""}}}"
-        End If
-	End Sub
+        If m_connected Then m_bcpController.StopSound sound
+    End Sub
 
     Public Sub PlayWidget(widget, context, calling_context, priorty, expire)
-		If m_connected Then
-            If IsEmpty(expire) Then
-                m_bcpController.Send "trigger?json={""name"": ""widgets_play"", ""settings"": {""" & widget & """: {""action"": ""play"", ""expire"": null, ""x"": 0, ""y"": 0}}, ""context"": """ & Replace(context, "mode_", "") & """, ""calling_context"": """ & calling_context & """, ""priority"": " & priorty & "}"
-            Else
-                m_bcpController.Send "trigger?json={""name"": ""widgets_play"", ""settings"": {""" & widget & """: {""action"": ""play"", ""expire"": " & expire & " , ""x"": 0, ""y"": 0}}, ""context"": """ & Replace(context, "mode_", "") & """, ""calling_context"": """ & calling_context & """, ""priority"": " & priorty & "}"
-            End If
-        End If
-	End Sub
-
-    Public Sub ModeList()
-        If m_connected Then
-            If m_mode_list <> glf_running_modes Then
-                m_bcpController.Send "mode_list?json={""running_modes"": ["&glf_running_modes&"]}"
-                m_mode_list = glf_running_modes
-            End If
-        End If
+        If m_connected Then m_bcpController.PlayWidget widget, Replace(context, "mode_", ""), calling_context, priorty, expire
     End Sub
 
     Public Sub SlidesClear(context)
-        If m_connected Then
-            m_bcpController.Send "trigger?name=slides_clear&context=" & Replace(context, "mode_", "")
-        End If
+        If m_connected Then m_bcpController.SlidesClear Replace(context, "mode_", "")
     End Sub
 
     Public Sub ModeStart(name, priority)
-        If m_connected Then
-            m_bcpController.Send "mode_start?priority=int:" & priority & "&name=" & name
-        End If
+        If m_connected Then m_bcpController.ModeStart name, priority
     End Sub
 
     Public Sub ModeStop(name)
-        If m_connected Then
-            SlidesClear name
-            m_bcpController.Send "mode_stop?name=" & name
-        End If
+        If m_connected Then m_bcpController.ModeStopWithContext name, Replace(name, "mode_", "")
     End Sub
 
-
     Public Sub SendPlayerVariable(name, value, prevValue)
-		If m_connected Then
-            m_bcpController.Send "player_variable?name=" & name & "&value=" & EncodeVariable(value) & "&prev_value=" & EncodeVariable(prevValue) & "&change=" & EncodeVariable(VariableVariance(value, prevValue)) & "&player_num=int:" & Getglf_currentPlayerNumber+1
-        End If
-	End Sub
+        If m_connected Then m_bcpController.SendPlayerVariable name, value, prevValue, Getglf_currentPlayerNumber() + 1
+    End Sub
 
     Public Sub SendMachineVariable(name, value, prevValue)
-		If m_connected Then
-            m_bcpController.Send "machine_variable?name=" & name & "&value=" & EncodeVariable(value) & "&prev_value=" & EncodeVariable(prevValue) & "&change=" & EncodeVariable(VariableVariance(value, prevValue))
-        End If
-	End Sub
+        If m_connected Then m_bcpController.SendMachineVariable name, value, prevValue
+    End Sub
 
-    Private Function EncodeVariable(value)
-        Dim retValue
-        Select Case VarType(value)
-            Case vbInteger, vbLong
-                retValue = "int:" & value
-            Case vbSingle, vbDouble
-                retValue = "float:" & value
-            Case vbString
-                retValue = value
-            Case vbBoolean
-                retValue = "bool:" & CStr(value)
-            Case Else
-                retValue = "NoneType:"
-        End Select
-        EncodeVariable = retValue
+    Public Function GetMessages()
+        If m_connected Then GetMessages = m_bcpController.GetMessages()
     End Function
-    
-    Private Function VariableVariance(v1, v2)
-        Dim retValue
-        Select Case VarType(v1)
-            Case vbInteger, vbLong, vbSingle, vbDouble
-                retValue = Abs(v1 - v2)
-            Case Else
-                retValue = True 
-        End Select
-        VariableVariance = retValue
-    End Function
+
+    Public Sub ModeList()
+        If m_connected Then m_bcpController.ModeList "[" & glf_running_modes & "]"
+    End Sub
 
     Public Sub Disconnect()
         If m_connected Then
@@ -211,38 +125,8 @@ Sub Glf_BcpSendMachineVar(key, value, prevValue)
 End Sub
 
 Sub Glf_BcpSendEvent(evt, kwargs)
-    If useBcp=False Then
-        Exit Sub
-    End If
-
-    Dim kwargsString : kwargsString = ""
-    If Not IsNull(kwargs) Then
-        Dim first : first = True
-        Dim key
-        For Each key In kwargs.Keys
-            'If Not first Then
-            '    kwargsString = kwargsString & "&"
-            'End If
-            'msgbox key & ": " & kwargs(key)
-            Dim value : value = kwargs(key)
-            Select Case VarType(value)
-                Case vbInteger, vbLong
-                    value = "int:" & value
-                Case vbSingle, vbDouble
-                    value = "float:" & value
-                Case vbString
-                    value = value
-                Case vbBoolean
-                    value = "bool:" & CStr(value)
-                Case Else
-                    value = "NoneType:"
-            End Select
-            kwargsString = kwargsString & "&" & key & "=" & value
-            first = False
-        Next
-    End If
-
-    bcpController.Send "trigger?name=" & evt & kwargsString
+    If useBcp=False Then Exit Sub
+    bcpController.Send VpxBcpEventMessage(evt, kwargs)
 End Sub
 
 Sub Glf_BcpAddPlayer(playerNum)
@@ -337,47 +221,8 @@ Function GlfVpxBcpControllerEventHandler(args)
     
 End Function
 
-'*****************************************************************************************************************************************
-'  END Vpx Glf Bcp Controller
-'*****************************************************************************************************************************************
 
-' Shared native/C# message adapter. Include this function only once per table.
+' Preserve the public helper for existing table scripts.
 Function BcpDrainMessages(controller)
-    Dim result(), count, message
-    Dim errorNumber, errorSource, errorDescription
-
-    ' Probe by reading once; retain that first message if the native API exists.
-    ' Only a missing member permits fallback. Other failures must reach the caller.
-    On Error Resume Next
-    Err.Clear
-    Set message = controller.ReadMessage()
-    errorNumber = Err.Number
-    errorSource = Err.Source
-    errorDescription = Err.Description
-    On Error GoTo 0
-
-    Select Case errorNumber
-        Case 438, -2147352570, -2147352573 ' Unsupported member / unknown name / member not found
-            BcpDrainMessages = controller.GetMessages()
-            Exit Function
-        Case 0
-            ' Native controller: continue draining below.
-        Case Else
-            Err.Raise errorNumber, errorSource, errorDescription
-    End Select
-
-    count = 0
-    Do
-        If message Is Nothing Then Exit Do
-        ReDim Preserve result(count)
-        Set result(count) = message
-        count = count + 1
-        Set message = controller.ReadMessage()
-    Loop
-    If count = 0 Then
-        BcpDrainMessages = Array()
-    Else
-        BcpDrainMessages = result
-    End If
+    BcpDrainMessages = VpxBcpDrainMessages(controller)
 End Function
-

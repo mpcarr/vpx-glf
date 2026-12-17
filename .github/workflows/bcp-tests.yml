@@ -1,0 +1,31 @@
+name: BCP compatibility tests
+
+on:
+  push:
+    paths: ['scripts/**', '.github/workflows/bcp-tests.yml']
+  pull_request:
+    paths: ['scripts/**', '.github/workflows/bcp-tests.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bcp:
+    runs-on: windows-2022
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: scripts/package-lock.json
+      - run: npm ci
+        working-directory: scripts
+      - run: npm run test:bcp
+        working-directory: scripts
+      - run: npm run test:ball-device
+        working-directory: scripts

@@ -1,0 +1,9 @@
+{
+  "baselineSha256": "dbd298a68d272634a81baa8ce9b1da2b5782f2128e33ed5b3e5a0a18cd05ac72",
+  "baselineCommit": "4f7719f",
+  "name": "vpx-bcp",
+  "sha256": "da87aee7fae7f03c14bdf49d24bae628c8ca66a42f4cae8ae1b7e8a693db5434",
+  "apiVersion": 1,
+  "source": "Standalone vpx-bcp repository; local release, not yet published",
+  "version": "1.0.0"
+}

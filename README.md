@@ -31,6 +31,8 @@ The VPX Game Logic Framework is based on The Mission Pinball Framework (MPF) for
 
 Check out the [Installation Guide](https://mpcarr.github.io/vpx-glf/installing/) to get started with the framework.
 
+BCP can also be used without GLF through [scripts/vpx-bcp.vbs](scripts/vpx-bcp.vbs) (script API v1). The standard `vpx-glf.vbs` bundle includes the pinned client, so existing tables keep their single include and configuration. For separate includes, use `vpx-bcp.vbs` with `vpx-glf-core.vbs`. The [BCP separation guide](docs/guides/bcp-extraction.md) covers both distributions and compatibility tests.
+
 ## Learning Guides
 
 - [Game and ball lifecycle](docs/guides/game-lifecycle.md)
@@ -39,6 +41,7 @@ Check out the [Installation Guide](https://mpcarr.github.io/vpx-glf/installing/)
 - [Events and ordering](docs/events.md)
 - [Player variables and persistence](docs/player-state.md)
 - [Displays and Godot](docs/guides/displays.md)
+- [BCP extraction and migration](docs/guides/bcp-extraction.md)
 - [Sound setup](docs/sound-system.md)
 - [Ball search](docs/ball-search.md)
 - [Debugging](docs/guides/debugging.md)
